@@ -19,10 +19,17 @@ import {
   AlertCircle,
   Thermometer,
   Droplets,
+  Footprints,
+  Trophy,
+  HeartPulse,
+  ShieldCheck,
 } from "lucide-react";
 import "./App.css";
 
-const API_URL = "http://127.0.0.1:8000/api/air-quality";
+const API_BASE = "http://127.0.0.1:8000";
+const API_URL = `${API_BASE}/api/air-quality`;
+const RECOMMENDATIONS_URL = `${API_BASE}/api/recommendations`;
+const AQI_URL = `${API_BASE}/api/aqi`;
 
 const navigation = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -62,7 +69,8 @@ function getGreeting() {
 
 function getMeasurement(measurements, parameter) {
   return measurements?.find(
-    (item) => item.parameter.toLowerCase() === parameter.toLowerCase()
+    (item) =>
+      item.parameter?.toLowerCase() === parameter.toLowerCase()
   );
 }
 
@@ -142,7 +150,7 @@ function Station({ station, measurements }) {
 
       <div className="station-info">
         <strong>{station}</strong>
-        <span>APPCB monitoring station · Visakhapatnam</span>
+        <span>OpenAQ monitoring station · Multi-city network</span>
       </div>
 
       <div className="station-value">
@@ -208,7 +216,57 @@ function PollutantIntelligence({ measurements }) {
   );
 }
 
-function Overview({ data, loading, error, onNavigate, onRefresh }) {
+// --------------------------------------------------
+// AQI SNAPSHOT
+// --------------------------------------------------
+
+function AQISnapshot({ recommendations }) {
+  const result = recommendations?.recommendations;
+
+  if (!result || result.status !== "Generated") return null;
+
+  return (
+    <section className="section">
+      <SectionHeading
+        title="Environmental intelligence"
+        description="Rolling AQI and pollutant-based insights."
+        tag="LIVE AQI"
+      />
+
+      <div className="info-panel">
+        <div className="panel-icon">
+          <Wind size={25} />
+        </div>
+
+        <div>
+          <h3>
+            AQI {result.aqi} · {result.category}
+          </h3>
+          <p>
+            Dominant pollutant: {result.dominant_pollutant}
+            <br />
+            Data freshness: {result.data_freshness?.status}
+            <br />
+            {result.activities?.walking?.reason}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// --------------------------------------------------
+// OVERVIEW PAGE
+// --------------------------------------------------
+
+function Overview({
+  data,
+  recommendations,
+  loading,
+  error,
+  onNavigate,
+  onRefresh,
+}) {
   const measurements = data?.measurements || [];
   const pm25 = getMeasurement(measurements, "PM2.5");
   const pm10 = getMeasurement(measurements, "PM10");
@@ -233,7 +291,7 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
       ) : (
         <DataNotice>
           {loading && !data
-            ? "Connecting to the Visakhapatnam monitoring station..."
+            ? "Connecting to the selected monitoring station..."
             : "Measurements retrieved from OpenAQ. Concentrations are not AQI values."}
         </DataNotice>
       )}
@@ -250,6 +308,7 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
             Explore monitoring stations <ArrowRight size={16} />
           </button>
         </div>
+
         <div className="hero-symbol">
           <Sun size={76} strokeWidth={1.2} />
         </div>
@@ -270,6 +329,7 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
             description="Fine particulate matter"
             index={0}
           />
+
           <Metric
             title="PM10"
             value={pm10?.value ?? "—"}
@@ -277,6 +337,7 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
             description="Coarse particulate matter"
             index={1}
           />
+
           <Metric
             title="Available measurements"
             value={data?.measurement_count ?? "—"}
@@ -284,6 +345,7 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
             description="Records returned by OpenAQ"
             index={2}
           />
+
           <Metric
             title="Data freshness"
             value={data ? freshness : "—"}
@@ -307,21 +369,22 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
         </button>
       </section>
 
+      {recommendations && (
+        <AQISnapshot recommendations={recommendations} />
+      )}
+
       {data && <PollutantIntelligence measurements={measurements} />}
 
       <section className="section">
         <SectionHeading
           title="Monitoring station"
-          description="Verified monitoring location in Visakhapatnam."
-          tag={data ? "1 VERIFIED LOCATION" : "AWAITING DATA"}
+          description={`Monitoring location in ${data?.city || "the selected city"}.`}
+          tag={data ? "SELECTED LOCATION" : "AWAITING DATA"}
         />
 
         {data ? (
           <div className="station-list">
-            <Station
-              station={data.station}
-              measurements={measurements}
-            />
+            <Station station={data.station} measurements={measurements} />
           </div>
         ) : (
           <p>
@@ -345,8 +408,12 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
             title="Source information"
             description="Transparency about the data being displayed."
           />
+
           <div className="info-panel">
-            <div className="panel-icon"><AlertCircle size={24} /></div>
+            <div className="panel-icon">
+              <AlertCircle size={24} />
+            </div>
+
             <div>
               <h3>Measurement details</h3>
               <p>
@@ -358,7 +425,7 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
                 <br />
                 Data freshness: {freshness}
                 <br />
-                AQI calculation: Not implemented yet.
+                AQI calculation: Available through the AQI API.
               </p>
             </div>
           </div>
@@ -370,9 +437,10 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
           <span className="eyebrow">PLAN WITH AWARENESS</span>
           <h2>Your outdoor activity planner</h2>
           <p>
-            Compare locations and time windows using measured data,
-            forecasts and data-quality indicators.
+            Get activity recommendations based on live air-quality
+            measurements and pollutant intelligence.
           </p>
+
           <button
             className="secondary-button"
             onClick={() => onNavigate("planner")}
@@ -380,6 +448,7 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
             Explore planner <ArrowRight size={16} />
           </button>
         </div>
+
         <div className="planner-icon">
           <Sparkles size={34} />
         </div>
@@ -388,16 +457,112 @@ function Overview({ data, loading, error, onNavigate, onRefresh }) {
   );
 }
 
-function LocationExplorer({ data, loading, error }) {
+// --------------------------------------------------
+// DATA RELIABILITY PANEL
+// --------------------------------------------------
+
+function DataReliabilityPanel({ aqiData, loading, error }) {
+  const details = aqiData?.pollutant_details || {};
+  const entries = Object.entries(details);
+  const usable = entries.filter(([, item]) => item?.average !== null && item?.average !== undefined);
+  const totalValidHours = usable.reduce((sum, [, item]) => sum + (item.valid_hours || 0), 0);
+  const totalRequiredHours = usable.reduce((sum, [, item]) => sum + (item.required_hours || 0), 0);
+  const coverage = totalRequiredHours
+    ? Math.round((totalValidHours / totalRequiredHours) * 100)
+    : null;
+
+  return (
+    <section className="section">
+      <SectionHeading
+        title="Data reliability"
+        description="Coverage and completeness of the pollutant averages used by AeroSense."
+        tag={loading ? "CHECKING" : usable.length ? "LIVE AUDIT" : "UNAVAILABLE"}
+      />
+
+      {loading ? (
+        <DataNotice>Checking pollutant coverage and valid-hour counts...</DataNotice>
+      ) : error ? (
+        <DataNotice>Reliability details could not be loaded. {error}</DataNotice>
+      ) : (
+        <>
+          <div className="metric-grid">
+            <Metric
+              title="Usable pollutants"
+              value={usable.length}
+              unit={`/ ${entries.length || 0}`}
+              description="Pollutants with a calculated rolling average"
+              index={0}
+            />
+            <Metric
+              title="Valid-hour coverage"
+              value={coverage === null ? "—" : coverage}
+              unit={coverage === null ? "" : "%"}
+              description="Valid hours compared with configured minimums"
+              index={1}
+            />
+            <Metric
+              title="Unavailable pollutants"
+              value={aqiData?.unavailable_pollutants?.length ?? "—"}
+              unit=""
+              description="Not available for this station or time window"
+              index={2}
+            />
+            <Metric
+              title="Station count"
+              value="20"
+              unit="registered"
+              description="Stations across five registered cities"
+              index={3}
+            />
+          </div>
+
+          <div className="info-panel">
+            <div className="panel-icon"><ShieldCheck size={24} /></div>
+            <div>
+              <h3>How to read this audit</h3>
+              <p>
+                Valid-hour coverage is an engineering data-completeness indicator,
+                not a certification of sensor accuracy or official AQI compliance.
+                AeroSense now supports a registered multi-city station network. Each reading represents only the selected monitoring station and should not be assumed to represent the entire city.
+              </p>
+            </div>
+          </div>
+
+          <div className="metric-grid" style={{ marginTop: "18px" }}>
+            {entries.map(([pollutant, item], index) => (
+              <Metric
+                key={pollutant}
+                title={pollutant}
+                value={item.valid_hours ?? "—"}
+                unit={` / ${item.window_hours ?? "—"} h`}
+                description={`${item.status || "Status unavailable"} · ${item.required_hours ?? "—"} valid hours required`}
+                index={index}
+              />
+            ))}
+          </div>
+          {aqiData?.methodology_note && (
+            <p className="data-method-note">{aqiData.methodology_note}</p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+// --------------------------------------------------
+// LOCATION EXPLORER
+// --------------------------------------------------
+
+function LocationExplorer({ data, loading, error, aqiData, aqiLoading, aqiError }) {
   const measurements = data?.measurements || [];
 
   return (
     <>
       <div className="page-intro">
-        <span className="eyebrow">VISAKHAPATNAM PILOT</span>
+        <span className="eyebrow">MULTI-CITY MONITORING</span>
         <h2>Explore your surroundings.</h2>
         <p>
-          View measurements from the verified Visakhapatnam monitoring station.
+          View measurements from the selected OpenAQ monitoring station.
         </p>
       </div>
 
@@ -423,7 +588,10 @@ function LocationExplorer({ data, loading, error }) {
             </div>
 
             <div className="info-panel">
-              <div className="panel-icon"><MapPin size={24} /></div>
+              <div className="panel-icon">
+                <MapPin size={24} />
+              </div>
+
               <div>
                 <h3>Station coordinates</h3>
                 <p>
@@ -440,7 +608,10 @@ function LocationExplorer({ data, loading, error }) {
       </section>
 
       <section className="section info-panel">
-        <div className="panel-icon"><Navigation size={24} /></div>
+        <div className="panel-icon">
+          <Navigation size={24} />
+        </div>
+
         <div>
           <h3>Location intelligence</h3>
           <p>
@@ -452,7 +623,10 @@ function LocationExplorer({ data, loading, error }) {
       </section>
 
       <section className="section info-panel">
-        <div className="panel-icon"><Waves size={24} /></div>
+        <div className="panel-icon">
+          <Waves size={24} />
+        </div>
+
         <div>
           <h3>Coastal environment</h3>
           <p>
@@ -462,69 +636,311 @@ function LocationExplorer({ data, loading, error }) {
           </p>
         </div>
       </section>
+
+      <DataReliabilityPanel
+        aqiData={aqiData}
+        loading={aqiLoading}
+        error={aqiError}
+      />
     </>
   );
 }
 
-function ActivityPlanner() {
-  const [activity, setActivity] = useState("Walking");
-  const [time, setTime] = useState("Morning");
+// --------------------------------------------------
+// ACTIVITY RECOMMENDATION CARD
+// --------------------------------------------------
+
+function RecommendationCard({
+  activity,
+  icon: Icon,
+  recommendation,
+}) {
+  const general = recommendation?.general_population;
+  const sensitive = recommendation?.sensitive_groups;
+
+  if (!recommendation) return null;
+
+  return (
+    <motion.div
+      className="metric-card"
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      style={{
+        minHeight: "unset",
+        padding: "22px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "12px",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <div className="panel-icon">
+          <Icon size={23} />
+        </div>
+
+        <div>
+          <strong>{activity}</strong>
+          <p style={{ margin: 0, fontSize: "12px" }}>
+            {recommendation.intensity}
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <span className="eyebrow">GENERAL POPULATION</span>
+        <h3 style={{ marginTop: "8px" }}>
+          {general?.decision || "Unavailable"}
+        </h3>
+        <p>{general?.advice}</p>
+      </div>
+
+      <div style={{ borderTop: "1px solid rgba(120,120,120,0.2)", paddingTop: "12px" }}>
+        <span className="eyebrow">SENSITIVE GROUPS</span>
+        <p style={{ marginTop: "8px" }}>
+          {sensitive?.advice || "No recommendation available."}
+        </p>
+      </div>
+
+      <div style={{ borderTop: "1px solid rgba(120,120,120,0.2)", paddingTop: "12px" }}>
+        <span className="eyebrow">WHY THIS RECOMMENDATION?</span>
+        <p>{recommendation.reason}</p>
+      </div>
+    </motion.div>
+  );
+}
+
+// --------------------------------------------------
+// ACTIVITY PLANNER
+// --------------------------------------------------
+
+function ActivityPlanner({
+  recommendations,
+  loading,
+  error,
+  onRefresh,
+}) {
+  const [activity, setActivity] = useState("walking");
+  const [population, setPopulation] = useState("general_population");
+
+  const result = recommendations?.recommendations;
+  const activities = result?.activities || {};
+
+  const selectedRecommendation = activities[activity];
+
+  const activityOptions = [
+    { id: "walking", label: "Walking", icon: Footprints },
+    { id: "running", label: "Running", icon: Activity },
+    { id: "cricket", label: "Outdoor Cricket", icon: Trophy },
+  ];
 
   return (
     <>
       <div className="page-intro">
         <span className="eyebrow">OUTDOOR PLANNING</span>
-        <h2>Make time for the outdoors.</h2>
+        <h2>Make smarter outdoor decisions.</h2>
         <p>
-          Choose an activity and a preferred time window to preview the
-          planning experience.
+          Recommendations generated using live pollutant averages
+          and the AeroSense activity intelligence engine.
         </p>
       </div>
 
-      <DataNotice>
-        Preview mode. Live AQI recommendations are not available yet.
-      </DataNotice>
+      {loading ? (
+        <DataNotice>
+          <RefreshCw size={15} /> Retrieving live activity recommendations...
+        </DataNotice>
+      ) : error ? (
+        <DataNotice>
+          Unable to retrieve recommendations. Check your backend connection.
+          <button className="secondary-button" onClick={onRefresh}>
+            <RefreshCw size={15} /> Retry
+          </button>
+        </DataNotice>
+      ) : result?.status === "Generated" ? (
+        <DataNotice>
+          Live recommendations generated from OpenAQ hourly measurements.
+        </DataNotice>
+      ) : (
+        <DataNotice>
+          Recommendations are currently unavailable because the AQI
+          or data freshness requirements were not satisfied.
+        </DataNotice>
+      )}
 
-      <section className="section planner-form">
-        <h3><Activity size={19} /> Choose your activity</h3>
-        <div className="choice-grid">
-          {["Walking", "Running", "Cycling", "Outdoor sports"].map((item) => (
-            <button
-              key={item}
-              className={`choice-card ${activity === item ? "selected" : ""}`}
-              onClick={() => setActivity(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
+      {result?.status === "Generated" && (
+        <>
+          <section className="section">
+            <SectionHeading
+              title="Current environmental conditions"
+              description="Latest AQI calculation used for recommendations."
+              tag="LIVE"
+            />
 
-        <h3><CalendarDays size={19} /> Preferred time window</h3>
-        <div className="choice-grid">
-          {["Morning", "Afternoon", "Evening"].map((item) => (
-            <button
-              key={item}
-              className={`choice-card ${time === item ? "selected" : ""}`}
-              onClick={() => setTime(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
+            <div className="metric-grid">
+              <Metric
+                title="Overall AQI"
+                value={result.aqi}
+                unit=""
+                description={result.category}
+                index={0}
+              />
 
-        <div className="planner-result">
-          <span className="eyebrow">YOUR SELECTION</span>
-          <h3>{activity} · {time}</h3>
-          <p>
-            Your preference is saved for this preview. A reliable
-            recommendation requires AQI calculation, forecast data,
-            measurement freshness and uncertainty checks.
-          </p>
-        </div>
-      </section>
+              <Metric
+                title="Dominant pollutant"
+                value={result.dominant_pollutant}
+                unit=""
+                description="Highest pollutant sub-index"
+                index={1}
+              />
+
+              <Metric
+                title="Data freshness"
+                value={result.data_freshness?.status}
+                unit=""
+                description={`${result.data_freshness?.age_hours ?? "—"} hours since calculation`}
+                index={2}
+              />
+
+              <Metric
+                title="Recommendation engine"
+                value="Active"
+                unit=""
+                description="Rule-based decision support"
+                index={3}
+              />
+            </div>
+          </section>
+
+          <section className="section planner-form">
+            <SectionHeading
+              title="Choose your activity"
+              description="Select an activity to see its current recommendation."
+            />
+
+            <div className="choice-grid">
+              {activityOptions.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  className={`choice-card ${activity === id ? "selected" : ""}`}
+                  onClick={() => setActivity(id)}
+                >
+                  <Icon size={19} />
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <h3>
+              <HeartPulse size={19} /> Recommendation for
+            </h3>
+
+            <div className="choice-grid">
+              <button
+                className={`choice-card ${population === "general_population" ? "selected" : ""}`}
+                onClick={() => setPopulation("general_population")}
+              >
+                General population
+              </button>
+
+              <button
+                className={`choice-card ${population === "sensitive_groups" ? "selected" : ""}`}
+                onClick={() => setPopulation("sensitive_groups")}
+              >
+                Sensitive groups
+              </button>
+            </div>
+
+            {selectedRecommendation && (
+              <div className="planner-result">
+                <span className="eyebrow">CURRENT RECOMMENDATION</span>
+
+                <h3>{selectedRecommendation.name}</h3>
+
+                <h2>
+                  {selectedRecommendation[population]?.decision}
+                </h2>
+
+                <p>
+                  {selectedRecommendation[population]?.advice}
+                </p>
+
+                <div className="info-panel" style={{ marginTop: "18px" }}>
+                  <div className="panel-icon">
+                    <ShieldCheck size={23} />
+                  </div>
+
+                  <div>
+                    <h3>Why this recommendation?</h3>
+                    <p>{selectedRecommendation.reason}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="section">
+            <SectionHeading
+              title="Activity comparison"
+              description="Compare the current guidance for each outdoor activity."
+            />
+
+            <div className="metric-grid">
+              <RecommendationCard
+                activity="Walking"
+                icon={Footprints}
+                recommendation={activities.walking}
+              />
+
+              <RecommendationCard
+                activity="Running"
+                icon={Activity}
+                recommendation={activities.running}
+              />
+
+              <RecommendationCard
+                activity="Outdoor Cricket"
+                icon={Trophy}
+                recommendation={activities.cricket}
+              />
+            </div>
+          </section>
+
+          <section className="section info-panel">
+            <div className="panel-icon">
+              <AlertCircle size={24} />
+            </div>
+
+            <div>
+              <h3>Important health information</h3>
+              <p>{result.disclaimer}</p>
+              <p>
+                AQI eligibility thresholds and health guidance require
+                further validation against official CPCB and health
+                authority guidance. This feature does not predict
+                future air quality.
+              </p>
+            </div>
+          </section>
+        </>
+      )}
+
+      {!loading && !result?.activities && (
+        <section className="section">
+          <button
+            className="secondary-button"
+            onClick={onRefresh}
+          >
+            <RefreshCw size={15} /> Refresh recommendations
+          </button>
+        </section>
+      )}
     </>
   );
 }
+
+// --------------------------------------------------
+// AIR QUALITY HISTORY
+// --------------------------------------------------
 
 function AirQualityHistory() {
   return (
@@ -543,16 +959,44 @@ function AirQualityHistory() {
       </DataNotice>
 
       <div className="metric-grid history-metrics">
-        <Metric title="Historical records" value="—" unit="pending" description="Awaiting data ingestion" index={0} />
-        <Metric title="Daily averages" value="—" unit="pending" description="Awaiting measurements" index={1} />
-        <Metric title="Trend analysis" value="—" unit="pending" description="Awaiting time series" index={2} />
-        <Metric title="Source coverage" value="1" unit="station" description="Currently verified location" index={3} />
+        <Metric
+          title="Historical records"
+          value="—"
+          unit="pending"
+          description="Awaiting data ingestion"
+          index={0}
+        />
+
+        <Metric
+          title="Daily averages"
+          value="—"
+          unit="pending"
+          description="Awaiting measurements"
+          index={1}
+        />
+
+        <Metric
+          title="Trend analysis"
+          value="—"
+          unit="pending"
+          description="Awaiting time series"
+          index={2}
+        />
+
+        <Metric
+          title="Source coverage"
+          value="1"
+          unit="station"
+          description="Currently verified location"
+          index={3}
+        />
       </div>
 
       <section className="section info-panel">
         <div className="panel-icon">
           <ChartNoAxesCombined size={24} />
         </div>
+
         <div>
           <h3>Historical intelligence</h3>
           <p>
@@ -566,22 +1010,59 @@ function AirQualityHistory() {
   );
 }
 
+// --------------------------------------------------
+// MAIN APPLICATION
+// --------------------------------------------------
+
 function App() {
   const [showFog, setShowFog] = useState(true);
   const [activePage, setActivePage] = useState("overview");
   const [direction, setDirection] = useState(1);
   const [greeting, setGreeting] = useState(getGreeting);
+  const [stationList, setStationList] = useState([]);
+  const [selectedCity, setSelectedCity] = useState("Visakhapatnam");
+  const [selectedStationId, setSelectedStationId] = useState(5628);
 
   const [airData, setAirData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [recommendationData, setRecommendationData] = useState(null);
+  const [aqiData, setAqiData] = useState(null);
 
+  const [loading, setLoading] = useState(true);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  const [aqiLoading, setAqiLoading] = useState(true);
+
+  const [error, setError] = useState("");
+  const [recommendationError, setRecommendationError] = useState("");
+  const [aqiError, setAqiError] = useState("");
+
+  // Load the approved multi-city station registry once.
+  useEffect(() => {
+    fetch(`${API_BASE}/api/stations`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Station registry returned HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((result) => setStationList(result.stations || []))
+      .catch((err) => console.error("Station registry load failed:", err));
+  }, []);
+
+  const cities = [...new Set(stationList.map((station) => station.city))].sort();
+  const stationsForCity = stationList.filter((station) => station.city === selectedCity);
+  const selectedStation = stationList.find((station) => station.location_id === Number(selectedStationId));
+
+  const handleCityChange = (city) => {
+    setSelectedCity(city);
+    const firstStation = stationList.find((station) => station.city === city);
+    if (firstStation) setSelectedStationId(firstStation.location_id);
+  };
+
+  // Fetch existing live measurements.
   const fetchAirQuality = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      const response = await fetch(API_URL);
+      const response = await fetch(`${API_URL}?location_id=${selectedStationId}`);
 
       if (!response.ok) {
         throw new Error(`Backend returned HTTP ${response.status}`);
@@ -600,7 +1081,61 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedStationId]);
+
+  // Fetch the new live recommendation endpoint.
+  const fetchRecommendations = useCallback(async () => {
+    setRecommendationsLoading(true);
+    setRecommendationError("");
+
+    try {
+      const response = await fetch(`${RECOMMENDATIONS_URL}?location_id=${selectedStationId}`);
+
+      if (!response.ok) {
+        throw new Error(
+          `Recommendation API returned HTTP ${response.status}`
+        );
+      }
+
+      const result = await response.json();
+
+      setRecommendationData(result);
+    } catch (err) {
+      console.error("Recommendation fetch failed:", err);
+      setRecommendationError(
+        err.message || "Unable to retrieve recommendations."
+      );
+    } finally {
+      setRecommendationsLoading(false);
+    }
+  }, [selectedStationId]);
+
+  // Fetch AQI calculation details for the station reliability audit.
+  const fetchAqiDetails = useCallback(async () => {
+    setAqiLoading(true);
+    setAqiError("");
+
+    try {
+      const response = await fetch(`${AQI_URL}?location_id=${selectedStationId}`);
+      if (!response.ok) {
+        throw new Error(`AQI API returned HTTP ${response.status}`);
+      }
+
+      const result = await response.json();
+      setAqiData(result);
+    } catch (err) {
+      console.error("AQI details fetch failed:", err);
+      setAqiError(err.message || "Unable to retrieve AQI details.");
+    } finally {
+      setAqiLoading(false);
+    }
+  }, [selectedStationId]);
+
+  const refreshAll = useCallback(() => {
+    fetchAirQuality();
+    fetchRecommendations();
+    fetchAqiDetails();
+  }, [fetchAirQuality, fetchRecommendations, fetchAqiDetails]);
 
   useEffect(() => {
     const timer = setTimeout(() => setShowFog(false), 5200);
@@ -610,21 +1145,23 @@ function App() {
     updateGreeting();
 
     const interval = setInterval(updateGreeting, 60000);
+
     document.addEventListener("visibilitychange", updateGreeting);
 
-    fetchAirQuality();
+    refreshAll();
 
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
       document.removeEventListener("visibilitychange", updateGreeting);
     };
-  }, [fetchAirQuality]);
+  }, [refreshAll]);
 
   const navigate = (page) => {
     const currentIndex = navigation.findIndex(
       (item) => item.id === activePage
     );
+
     const nextIndex = navigation.findIndex(
       (item) => item.id === page
     );
@@ -633,6 +1170,7 @@ function App() {
 
     setDirection(nextIndex > currentIndex ? 1 : -1);
     setActivePage(page);
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -655,8 +1193,12 @@ function App() {
 
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-icon"><Wind size={22} /></span>
-          <div>Clear Air<span>WINDOW</span></div>
+          <span className="brand-icon">
+            <Wind size={22} />
+          </span>
+          <div>
+            AeroSense<span>INTELLIGENCE</span>
+          </div>
         </div>
 
         <p className="nav-label">WORKSPACE</p>
@@ -681,15 +1223,23 @@ function App() {
       <main className="main">
         <header className="topbar">
           <div>
-            <span className="eyebrow">AIR QUALITY INTELLIGENCE</span>
+            <span className="eyebrow">LOCATION-AWARE ENVIRONMENTAL INTELLIGENCE</span>
+
             <h1>
               {activePage === "overview" ? greeting : page.label}
             </h1>
+
             <p>Understand your environment before heading outdoors.</p>
           </div>
 
-          <div className="location-pill">
-            <MapPin size={16} /> Visakhapatnam, India
+          <div className="location-pill" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+            <MapPin size={16} />
+            <select aria-label="Select city" value={selectedCity} onChange={(event) => handleCityChange(event.target.value)} style={{ border: "0", background: "transparent", color: "inherit", font: "inherit", maxWidth: "145px" }}>
+              {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+            </select>
+            <select aria-label="Select monitoring station" value={selectedStationId} onChange={(event) => setSelectedStationId(Number(event.target.value))} style={{ border: "0", background: "transparent", color: "inherit", font: "inherit", maxWidth: "210px" }}>
+              {stationsForCity.map((station) => <option key={station.location_id} value={station.location_id}>{station.name}</option>)}
+            </select>
           </div>
         </header>
 
@@ -705,10 +1255,11 @@ function App() {
             {activePage === "overview" && (
               <Overview
                 data={airData}
+                recommendations={recommendationData}
                 loading={loading}
                 error={error}
                 onNavigate={navigate}
-                onRefresh={fetchAirQuality}
+                onRefresh={refreshAll}
               />
             )}
 
@@ -717,16 +1268,27 @@ function App() {
                 data={airData}
                 loading={loading}
                 error={error}
+                aqiData={aqiData}
+                aqiLoading={aqiLoading}
+                aqiError={aqiError}
               />
             )}
 
-            {activePage === "planner" && <ActivityPlanner />}
+            {activePage === "planner" && (
+              <ActivityPlanner
+                recommendations={recommendationData}
+                loading={recommendationsLoading}
+                error={recommendationError}
+                onRefresh={fetchRecommendations}
+              />
+            )}
+
             {activePage === "history" && <AirQualityHistory />}
           </motion.div>
         </AnimatePresence>
 
         <footer>
-          Clear Air Window · Visakhapatnam Pilot · Built on AWS
+          AeroSense · Multi-city Environmental Intelligence · OpenAQ Data
         </footer>
       </main>
     </div>
